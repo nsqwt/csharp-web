@@ -61,15 +61,15 @@ public class HomeController : ControllerBase
         string card = cardReader.ReadToEnd();
         string cards = "";
 
-        foreach(Tasks task in tasks.OrderBy(task => task.Priority))
+        foreach(Tasks task in tasks.OrderBy(task => task.IsCompleted).ThenBy(task => task.Priority))
         {
             cards += string.Format(
                 card,
                 task.Id,
                 task.Name,
                 task.Description,
+                task.FinishedAt != null ? "Finished" : "Active",
                 task.CreatedAt,
-                task.FinishedAt == null ? "Finished" : "Active",
                 task.CreatedAt,
                 task.FinishedAt == null ? "-" : task.FinishedAt.ToString(),
                 task.Priority
@@ -85,6 +85,7 @@ public class HomeController : ControllerBase
         //return PhysicalFile(filePath, "text/html");
     }
 
+    
     [HttpPost]
     public IActionResult Post([FromForm] TasksDto dto)
     {
@@ -103,6 +104,23 @@ public class HomeController : ControllerBase
         command.ExecuteNonQuery();
         connection.Close();
         return Get();
+    }
+
+    [HttpPost("/complete")]
+    public IActionResult Patch([FromQuery] int id)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source ={Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/mysql", "test.db")}");
+
+        string sql = @"update task set finished_at = @FinishedAt, is_completed=true where id = @id";
+
+        connection.Open();
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.Add(new("@id", id));
+        command.Parameters.Add(new("@FinishedAt", DateTime.Now));
+        command.ExecuteNonQuery();
+        connection.Close();
+        return Redirect("/");
     }
 
     public class TasksDto
